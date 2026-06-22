@@ -22,18 +22,21 @@ export default async function handler(req, res) {
     const timestamps = q.timestamp;
     const closes     = q.indicators.quote[0].close;
 
-    // Fix: calculate previousClose from chart data
-    const validCloses = closes.filter(Boolean);
-    const currentPrice   = Math.round(meta.regularMarketPrice || validCloses[validCloses.length - 1]);
-    const previousClose  = Math.round(meta.chartPreviousClose || meta.previousClose || validCloses[validCloses.length - 2]);
-    const change         = previousClose
+    const validCloses  = closes.filter(Boolean);
+    const currentPrice  = parseFloat((meta.regularMarketPrice || validCloses[validCloses.length - 1]).toFixed(2));
+    const previousClose = parseFloat((meta.chartPreviousClose || meta.previousClose || validCloses[validCloses.length - 2]).toFixed(2));
+    const change        = previousClose
       ? parseFloat(((currentPrice - previousClose) / previousClose * 100).toFixed(2))
       : 0;
 
-    const chartData = timestamps.map((ts, i) => ({
-      date:  new Date(ts * 1000).toLocaleDateString("en-IN", { month: "short", day: "numeric" }),
-      price: Math.round(closes[i] ?? closes[i - 1]),
-    })).filter(d => d.price);
+    const chartData = timestamps.map((ts, i) => {
+      const rawPrice = closes[i] ?? closes[i - 1];
+      if (!rawPrice) return null;
+      return {
+        date:  new Date(ts * 1000).toLocaleDateString("en-IN", { month: "short", day: "numeric" }),
+        price: parseFloat(rawPrice.toFixed(2)),
+      };
+    }).filter(Boolean);
 
     return res.status(200).json({
       symbol:        meta.symbol,
@@ -41,8 +44,8 @@ export default async function handler(req, res) {
       price:         currentPrice,
       previousClose: previousClose,
       change:        change,
-      w52h:          Math.round(meta.fiftyTwoWeekHigh),
-      w52l:          Math.round(meta.fiftyTwoWeekLow),
+      w52h:          parseFloat(meta.fiftyTwoWeekHigh.toFixed(2)),
+      w52l:          parseFloat(meta.fiftyTwoWeekLow.toFixed(2)),
       vol:           meta.regularMarketVolume,
       mcap:          meta.marketCap,
       chartData,
